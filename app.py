@@ -67,8 +67,13 @@ def fetch_air4thai():
             continue
         last = station.get("LastUpdate") or {}
         value = None
-        for key in ("pm25", "PM25", "PM2.5", "pm2_5"):
-            value = number(last.get(key))
+        # Air4Thai returns PM25 as an object, e.g. {"value": "18.9", "unit": "..."}.
+        # Accept both nested and flat variants to avoid silently dropping stations.
+        for key in ("PM25", "pm25", "PM2.5", "pm2_5"):
+            raw = last.get(key)
+            if isinstance(raw, dict):
+                raw = raw.get("value")
+            value = number(raw)
             if value is not None:
                 break
         if value is not None:
