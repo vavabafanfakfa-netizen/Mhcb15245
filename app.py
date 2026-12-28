@@ -5,6 +5,7 @@ from zoneinfo import ZoneInfo
 import pandas as pd
 import plotly.express as px
 import requests
+import certifi
 import streamlit as st
 
 st.set_page_config(page_title="PM2.5 ฉะเชิงเทรา", page_icon="🌫️", layout="wide")
@@ -33,7 +34,7 @@ def save(rows):
             VALUES(?,?,?,?,?,?,?)""", rows)
 
 def fetch_json(url):
-    response = requests.get(url, timeout=25, headers={"User-Agent":"PM25-Chachoengsao-Dashboard/1.0"})
+    response = requests.get(url, timeout=25, verify=certifi.where(), headers={"User-Agent":"PM25-Chachoengsao-Dashboard/1.0"})
     response.raise_for_status()
     return response.json()
 
