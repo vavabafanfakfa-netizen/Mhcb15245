@@ -121,7 +121,10 @@ with st.sidebar:
             st.error(f"Air4Thai: {exc}")
         try:
             count, error = fetch_gistda()
-            st.success(f"GISTDA: บันทึก {count} อำเภอ") if not error else st.warning(error)
+            if error:
+                st.warning(error)
+            else:
+                st.success(f"GISTDA: บันทึก {count} อำเภอ")
         except Exception as exc:
             st.error(f"GISTDA: {exc}")
     district = st.selectbox("เลือกอำเภอ", ["ทุกอำเภอ"] + DISTRICTS)
