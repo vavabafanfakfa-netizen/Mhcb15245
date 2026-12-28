@@ -61,25 +61,25 @@ def fetch_air4thai():
     stations = payload.get("stations", []) if isinstance(payload, dict) else []
     captured = datetime.now(TZ).isoformat(timespec="seconds")
     rows = []
+    province_key = PROVINCE.replace("จังหวัด", "").strip()
     for station in stations:
-        name = str(station.get("areaTH") or station.get("stationNameTH") or station.get("nameTH") or "")
-        if PROVINCE not in name:
+        if not isinstance(station, dict):
             continue
-        last = station.get("LastUpdate") or {}
-        value = None
-        # Air4Thai returns PM25 as an object, e.g. {"value": "18.9", "unit": "..."}.
-        # Accept both nested and flat variants to avoid silently dropping stations.
-        for key in ("PM25", "pm25", "PM2.5", "pm2_5"):
-            raw = last.get(key)
-            if isinstance(raw, dict):
-                raw = raw.get("value")
-            value = number(raw)
-            if value is not None:
-                break
-        if value is not None:
-            observed = " ".join(str(last.get(k, "")) for k in ("date", "time")).strip()
-            rows.append((captured, "Air4Thai", "จังหวัด", PROVINCE, value, observed,
-                         json.dumps(station, ensure_ascii=False)))
+        # Air4Thai current endpoint uses AQILast (not LastUpdate).
+        last = station.get("AQILast") or station.get("LastUpdate") or {}
+        province_text = " ".join(str(station.get(k) or "") for k in
+                                  ("areaTH", "areaEN", "provinceTH", "provinceEN"))
+        if province_key and province_key not in province_text:
+            continue
+        pm_block = last.get("PM25") or last.get("pm25") or last.get("PM2.5") or {}
+        raw = pm_block.get("value") if isinstance(pm_block, dict) else pm_block
+        value = number(raw)
+        if value is None or value < 0:
+            continue
+        observed = " ".join(str(last.get(k, "")) for k in ("date", "time")).strip()
+        station_label = station.get("nameTH") or station.get("nameEN") or station.get("stationID") or "สถานีไม่ระบุชื่อ"
+        rows.append((captured, "Air4Thai", "สถานี", str(station_label), value, observed,
+                     json.dumps(station, ensure_ascii=False)))
     save(rows)
     return len(rows)
 
