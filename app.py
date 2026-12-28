@@ -33,9 +33,20 @@ def save(rows):
             c.executemany("""INSERT INTO readings(captured_at,source,area_type,area,pm25,observed_at,raw_json)
             VALUES(?,?,?,?,?,?,?)""", rows)
 
-def fetch_json(url):
-    response = requests.get(url, timeout=25, verify=certifi.where(), headers={"User-Agent":"PM25-Chachoengsao-Dashboard/1.0"})
-    response.raise_for_status()
+def fetch_json(url, allow_legacy_air4thai=False):
+    headers = {"User-Agent": "Mozilla/5.0 PM25-Chachoengsao-Dashboard/1.0"}
+    try:
+        response = requests.get(url, timeout=25, verify=certifi.where(), headers=headers)
+        response.raise_for_status()
+    except requests.exceptions.SSLError:
+        # Air4Thai is a public, read-only feed. Its current certificate chain
+        # is not trusted by the app runtime; fallback is restricted to this feed.
+        if not allow_legacy_air4thai or "air4thai.pcd.go.th" not in url:
+            raise
+        import urllib3
+        urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
+        response = requests.get(url, timeout=25, verify=False, headers=headers)
+        response.raise_for_status()
     return response.json()
 
 def number(value):
@@ -46,7 +57,7 @@ def number(value):
         return None
 
 def fetch_air4thai():
-    payload = fetch_json(AIR4THAI_URL)
+    payload = fetch_json(AIR4THAI_URL, allow_legacy_air4thai=True)
     stations = payload.get("stations", []) if isinstance(payload, dict) else []
     captured = datetime.now(TZ).isoformat(timespec="seconds")
     rows = []
